@@ -1,0 +1,7 @@
+{
+  "name": "Finanzas Familiares",
+  "description": "Seguimiento financiero del hogar dia a dia, donde podemos visualizar y controlar los gastos e ingresos de nuestro hogar",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
