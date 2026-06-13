@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Plus, Trash2, Save, ShoppingCart, Home, Film, Bus, Zap, Fuel, Smartphone, Wifi, HeartPulse, Car, Leaf, Dumbbell, Droplets, Navigation, Scissors, GraduationCap, Globe, TrendingUp, Landmark } from 'lucide-react';
 import { BudgetCategory } from '../types';
-import { cn } from '../lib/utils';
+import { cn, fmt } from '../lib/utils';
 
 const ICONS = [
   { name: 'ShoppingCart', icon: ShoppingCart },
@@ -29,12 +29,14 @@ interface BudgetEditModalProps {
   isOpen: boolean;
   onClose: () => void;
   budget: BudgetCategory[];
-  onUpdateBudget: (budget: BudgetCategory[]) => void;
+  onUpdateBudget: (id: string, updates: Partial<BudgetCategory>) => void;
+  onAddBudget: (cat: Omit<BudgetCategory, 'id' | 'spent'>) => void;
+  onDeleteBudget: (id: string) => void;
   defaultType?: 'expense' | 'income';
   initialCategory?: BudgetCategory | null;
 }
 
-export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudget, defaultType = 'expense', initialCategory = null }: BudgetEditModalProps) {
+export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudget, onAddBudget, onDeleteBudget, defaultType = 'expense', initialCategory = null }: BudgetEditModalProps) {
   const [editingCategory, setEditingCategory] = useState<Partial<BudgetCategory> | null>(initialCategory);
   const [localBudget, setLocalBudget] = useState<BudgetCategory[]>(budget);
   const [filterType, setFilterType] = useState<'expense' | 'income'>(initialCategory?.type || defaultType);
@@ -56,44 +58,44 @@ export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudge
 
   const handleSaveCategory = () => {
     if (!editingCategory?.name) return;
-    if (editingCategory.type === 'expense' && !editingCategory?.budgeted) return;
-
-    let updatedBudget: BudgetCategory[];
-    const categoryToSave = {
-      ...editingCategory,
-      budgeted: editingCategory.type === 'income' ? (editingCategory.budgeted || 0) : editingCategory.budgeted
-    };
 
     if (editingCategory.id) {
-      updatedBudget = localBudget.map(cat => cat.id === editingCategory.id ? (categoryToSave as BudgetCategory) : cat);
+      onUpdateBudget(editingCategory.id, {
+        name: editingCategory.name,
+        budgeted: editingCategory.budgeted || 0,
+        icon: editingCategory.icon,
+        description: editingCategory.description,
+        currency: editingCategory.currency,
+        type: editingCategory.type
+      });
     } else {
-      const newCategory: BudgetCategory = {
-        ...(categoryToSave as BudgetCategory),
-        id: Date.now().toString(),
-        spent: 0,
-        type: editingCategory.type || 'expense',
-      };
-      updatedBudget = [...localBudget, newCategory];
+      onAddBudget({
+        name: editingCategory.name,
+        budgeted: editingCategory.budgeted || 0,
+        icon: editingCategory.icon || 'Home',
+        description: editingCategory.description || '',
+        currency: editingCategory.currency || 'USD',
+        type: editingCategory.type || filterType
+      });
     }
-    setLocalBudget(updatedBudget);
+    
     setEditingCategory(null);
   };
 
   const handleDeleteCategory = (id: string) => {
-    setLocalBudget(localBudget.filter(cat => cat.id !== id));
+    onDeleteBudget(id);
   };
 
   const handleFinalSave = () => {
-    onUpdateBudget(localBudget);
     onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background-dark/80 backdrop-blur-sm">
-      <div className="bg-surface w-full max-w-2xl rounded-2xl border border-surface-highest/20 shadow-2xl flex flex-col max-h-[90vh]">
-        <div className="p-6 border-bottom border-surface-highest/10 flex justify-between items-center">
+      <div className="bg-surface w-full max-w-2xl rounded-2xl border border-surface-highest/20 shadow-2xl flex flex-col max-h-[85dvh]">
+        <div className="p-6 border-b border-surface-highest/10 flex justify-between items-center shrink-0">
           <h2 className="text-xl font-bold font-display">Manage Budget Categories</h2>
-          <button onClick={onClose} className="text-text-muted hover:text-white transition-colors">
+          <button onClick={onClose} className="text-text-muted hover:text-on-surface transition-colors p-2 -mr-2">
             <X size={24} />
           </button>
         </div>
@@ -108,7 +110,7 @@ export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudge
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Name</label>
                   <input 
-                    className="w-full bg-surface border-surface-highest/30 border rounded-lg py-2 px-3 text-white focus:border-primary outline-none"
+                    className="w-full bg-surface border-surface-highest/30 border rounded-lg py-2 px-3 text-on-surface focus:border-primary outline-none"
                     value={editingCategory.name || ''}
                     onChange={e => setEditingCategory({ ...editingCategory, name: e.target.value })}
                     placeholder="Category Name"
@@ -117,7 +119,7 @@ export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudge
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Type</label>
                   <select 
-                    className="w-full bg-surface border-surface-highest/30 border rounded-lg py-2 px-3 text-white focus:border-primary outline-none"
+                    className="w-full bg-surface border-surface-highest/30 border rounded-lg py-2 px-3 text-on-surface focus:border-primary outline-none"
                     value={editingCategory.type || 'expense'}
                     onChange={e => setEditingCategory({ ...editingCategory, type: e.target.value as 'expense' | 'income' })}
                   >
@@ -130,8 +132,8 @@ export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudge
                     <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Budgeted Amount</label>
                     <input 
                       type="number"
-                      className="w-full bg-surface border-surface-highest/30 border rounded-lg py-2 px-3 text-white focus:border-primary outline-none"
-                      value={editingCategory.budgeted || ''}
+                      className="w-full bg-surface border-surface-highest/30 border rounded-lg py-2 px-3 text-on-surface focus:border-primary outline-none"
+                      value={editingCategory.budgeted !== undefined && !isNaN(editingCategory.budgeted) ? editingCategory.budgeted : ''}
                       onChange={e => setEditingCategory({ ...editingCategory, budgeted: parseFloat(e.target.value) })}
                       placeholder="0.00"
                     />
@@ -140,7 +142,7 @@ export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudge
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Currency</label>
                   <select 
-                    className="w-full bg-surface border-surface-highest/30 border rounded-lg py-2 px-3 text-white focus:border-primary outline-none"
+                    className="w-full bg-surface border-surface-highest/30 border rounded-lg py-2 px-3 text-on-surface focus:border-primary outline-none"
                     value={editingCategory.currency || 'USD'}
                     onChange={e => setEditingCategory({ ...editingCategory, currency: e.target.value as 'USD' | 'COP' })}
                   >
@@ -151,7 +153,7 @@ export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudge
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Description</label>
                   <input 
-                    className="w-full bg-surface border-surface-highest/30 border rounded-lg py-2 px-3 text-white focus:border-primary outline-none"
+                    className="w-full bg-surface border-surface-highest/30 border rounded-lg py-2 px-3 text-on-surface focus:border-primary outline-none"
                     value={editingCategory.description || ''}
                     onChange={e => setEditingCategory({ ...editingCategory, description: e.target.value })}
                     placeholder="Brief description"
@@ -188,7 +190,7 @@ export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudge
                 </button>
                 <button 
                   onClick={() => setEditingCategory(null)}
-                  className="px-4 py-2 border border-surface-highest/30 rounded-lg text-sm font-bold text-text-muted hover:text-white transition-all"
+                  className="px-4 py-2 border border-surface-highest/30 rounded-lg text-sm font-bold text-text-muted hover:text-on-surface transition-all"
                 >
                   Cancel
                 </button>
@@ -210,13 +212,13 @@ export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudge
               <div className="flex gap-2">
                 <button 
                   onClick={() => setFilterType('expense')}
-                  className={cn("text-[8px] font-bold uppercase px-2 py-1 rounded", filterType === 'expense' ? "bg-primary text-background-dark" : "bg-surface-high text-text-muted")}
+                  className={cn("text-[10px] font-bold uppercase px-3 py-1.5 rounded", filterType === 'expense' ? "bg-primary text-background-dark" : "bg-surface-high text-text-muted")}
                 >
                   Expenses
                 </button>
                 <button 
                   onClick={() => setFilterType('income')}
-                  className={cn("text-[8px] font-bold uppercase px-2 py-1 rounded", filterType === 'income' ? "bg-emerald-500 text-background-dark" : "bg-surface-high text-text-muted")}
+                  className={cn("text-[10px] font-bold uppercase px-3 py-1.5 rounded", filterType === 'income' ? "bg-success text-background-dark" : "bg-surface-high text-text-muted")}
                 >
                   Income
                 </button>
@@ -232,7 +234,7 @@ export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudge
                     <div>
                       <p className="font-bold text-sm">{cat.name}</p>
                       <p className="text-[10px] text-text-muted font-bold uppercase tracking-tight">
-                        {cat.type === 'expense' && `${cat.currency === 'USD' ? '$' : 'COL$'}${cat.budgeted.toLocaleString()} • `}
+                        {cat.type === 'expense' && `${cat.currency === 'USD' ? '$' : 'COL$'}${fmt(cat.budgeted)} • `}
                         {cat.currency} • {cat.type}
                       </p>
                     </div>
@@ -257,16 +259,16 @@ export default function BudgetEditModal({ isOpen, onClose, budget, onUpdateBudge
           </div>
         </div>
 
-        <div className="p-6 border-top border-surface-highest/10 flex gap-4">
+        <div className="p-6 border-t border-surface-highest/10 flex gap-4 shrink-0 mt-auto">
           <button 
             onClick={handleFinalSave}
             className="flex-1 bg-primary text-background-dark font-bold py-3 rounded-xl shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all uppercase tracking-widest text-xs"
           >
-            Save All Changes
+            Done
           </button>
           <button 
             onClick={onClose}
-            className="px-6 py-3 border border-surface-highest/30 rounded-xl font-bold text-text-muted hover:text-white transition-all uppercase tracking-widest text-xs"
+            className="px-6 py-3 border border-surface-highest/30 rounded-xl font-bold text-text-muted hover:text-on-surface transition-all uppercase tracking-widest text-xs"
           >
             Cancel
           </button>

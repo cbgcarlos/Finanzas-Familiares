@@ -3,10 +3,10 @@ import {
   ShoppingCart, Home, Film, Bus, AlertTriangle, Share2, 
   Zap, Fuel, Smartphone, Wifi, HeartPulse, Car, Leaf, 
   Dumbbell, Droplets, Navigation, Scissors, GraduationCap, Globe, Settings2,
-  TrendingUp, Landmark, Edit2
+  TrendingUp, Landmark, Edit2, ChevronUp, ChevronDown
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { cn } from '../lib/utils';
+import { cn, fmt } from '../lib/utils';
 import { BudgetCategory } from '../types';
 import { MOCK_BUDGET } from '../constants';
 import BudgetEditModal from './BudgetEditModal';
@@ -35,10 +35,13 @@ const ICON_MAP: Record<string, any> = {
 
 interface BudgetViewProps {
   budget: BudgetCategory[];
-  onUpdateBudget: (budget: BudgetCategory[]) => void;
+  onUpdateBudget: (id: string, updates: Partial<BudgetCategory>) => void;
+  onAddBudget: (cat: Omit<BudgetCategory, 'id' | 'spent'>) => void;
+  onDeleteBudget: (id: string) => void;
+  onReorderCategory?: (id: string, direction: 'up' | 'down') => void;
 }
 
-export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) {
+export default function BudgetView({ budget, onUpdateBudget, onAddBudget, onDeleteBudget, onReorderCategory }: BudgetViewProps) {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [activeType, setActiveType] = useState<'expense' | 'income'>('expense');
   const [selectedCategoryForEdit, setSelectedCategoryForEdit] = useState<BudgetCategory | null>(null);
@@ -53,7 +56,7 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
     setSelectedCategoryForEdit(null);
   };
 
-  const filteredBudget = budget.filter(cat => cat.type === activeType);
+  const filteredBudget = budget.filter(cat => cat.type === activeType).sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
 
   const usdCategories = filteredBudget.filter(cat => cat.currency === 'USD');
   const copCategories = filteredBudget.filter(cat => cat.currency === 'COP');
@@ -78,7 +81,7 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
         <div className={cn(
           "absolute -top-10 -left-10 w-32 h-32 blur-3xl rounded-full",
           isIncome 
-            ? "bg-emerald-500/5"
+            ? "bg-success/5"
             : (isOver ? "bg-red-500/5" : "bg-primary/5")
         )}></div>
         <div className="flex justify-between items-center mb-6 relative z-10">
@@ -88,18 +91,18 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
               <h3 className={cn(
                 "text-3xl font-extrabold tracking-tight font-display", 
                 isIncome 
-                  ? "text-emerald-400"
+                  ? "text-success"
                   : (isOver ? "text-red-400" : "text-primary")
               )}>
-                {symbol}{spent.toLocaleString()}
+                {spent < 0 ? '-' : ''}{symbol}{fmt(Math.abs(spent))}
               </h3>
-              {!isIncome && <span className="text-sm text-text-muted font-medium font-display">/ {symbol}{budgeted.toLocaleString()}</span>}
+              {!isIncome && <span className="text-sm text-text-muted font-medium font-display">/ {symbol}{fmt(budgeted)}</span>}
             </div>
           </div>
           <div className={cn(
             "size-10 rounded-full flex items-center justify-center",
             isIncome
-              ? "bg-emerald-400/10 text-emerald-400"
+              ? "bg-success/10 text-success"
               : (isOver ? "bg-red-400/10 text-red-400" : "bg-primary/10 text-primary")
           )}>
             {isIncome ? <TrendingUp size={20} /> : (isOver ? <AlertTriangle size={20} /> : <Share2 size={20} />)}
@@ -111,7 +114,7 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
             <div className="w-full h-3 bg-surface-highest/20 rounded-full overflow-hidden mb-4 relative z-10">
               <motion.div 
                 initial={{ width: 0 }}
-                animate={{ width: `${Math.min((spent / budgeted) * 100, 100)}%` }}
+                animate={{ width: `${Math.max(0, Math.min((spent / budgeted) * 100, 100))}%` }}
                 transition={{ duration: 1 }}
                 className={cn(
                   "h-full rounded-full", 
@@ -126,7 +129,7 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
               <span className={cn(
                 "font-extrabold text-sm", 
                 isOver ? "text-red-400" : "text-primary")}>
-                {symbol}{Math.abs(diff).toLocaleString()}
+                {symbol}{fmt(Math.abs(diff))}
               </span>
             </div>
           </>
@@ -152,7 +155,8 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
             const Icon = ICON_MAP[category.icon] || Home;
             const isOver = category.spent > category.budgeted;
             const remaining = category.budgeted - category.spent;
-            const progress = Math.min((category.spent / category.budgeted) * 100, 100);
+            const rawProgress = category.budgeted > 0 ? (category.spent / category.budgeted) * 100 : (category.spent > 0 ? 100 : 0);
+            const progress = Math.max(0, Math.min(rawProgress, 100));
             const symbol = category.currency === 'USD' ? '$' : 'COL$';
 
             return (
@@ -161,23 +165,42 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
                   <div className="flex items-center gap-3">
                     <div className={cn(
                       "size-10 rounded-lg flex items-center justify-center",
-                      isIncome ? "bg-emerald-400/10 text-emerald-400" : (isOver ? "bg-red-400/10 text-red-400" : "bg-primary/10 text-primary")
+                      isIncome ? "bg-success/10 text-success" : (isOver ? "bg-red-400/10 text-red-400" : "bg-primary/10 text-primary")
                     )}>
                       <Icon size={20} />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <p className="font-extrabold text-base font-display">{category.name}</p>
+                      <div className="flex items-center gap-1">
+                        <p className="font-extrabold text-lg font-display">{category.name}</p>
                         <button 
                           onClick={() => handleEditCategory(category)}
-                          className="p-1 text-text-muted hover:text-primary transition-colors"
+                          className="p-1 text-text-muted hover:text-primary transition-colors ml-1"
+                          title="Edit"
                         >
                           <Edit2 size={12} />
                         </button>
+                        {onReorderCategory && (
+                          <div className="flex flex-col ml-1">
+                            <button 
+                              onClick={() => onReorderCategory(category.id, 'up')}
+                              className="text-text-muted hover:text-white transition-colors"
+                              title="Move Up"
+                            >
+                              <ChevronUp size={12} />
+                            </button>
+                            <button 
+                              onClick={() => onReorderCategory(category.id, 'down')}
+                              className="text-text-muted hover:text-white transition-colors"
+                              title="Move Down"
+                            >
+                              <ChevronDown size={12} />
+                            </button>
+                          </div>
+                        )}
                       </div>
                       {!isIncome && (
                         <span className={cn(
-                          "text-[9px] font-bold uppercase tracking-tight",
+                          "text-[10px] font-bold uppercase tracking-tight",
                           isOver ? "text-red-400" : "text-primary"
                         )}>
                           {isOver ? "Over Budget" : `${progress.toFixed(0)}% Used`}
@@ -186,10 +209,10 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className={cn("font-extrabold text-base font-display", isIncome ? "text-emerald-400" : (remaining < 0 ? "text-red-400" : "text-primary"))}>
-                      {symbol}{category.spent.toLocaleString()}
+                    <p className={cn("font-extrabold text-2xl font-display", isIncome ? "text-success" : (remaining < 0 ? "text-red-400" : "text-primary"))}>
+                      {symbol}{fmt(isIncome ? category.spent : Math.abs(remaining))}
                     </p>
-                    <p className="text-[9px] text-text-muted font-bold uppercase tracking-tight font-display">
+                    <p className="text-sm text-text-muted font-bold uppercase tracking-tight font-display">
                       {isIncome ? "Earned" : (remaining >= 0 ? "Remaining" : "Overspent")}
                     </p>
                   </div>
@@ -208,13 +231,13 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
                     </div>
                     <div className="flex justify-between items-center">
                       <div className="flex flex-col">
-                        <span className="text-[8px] text-text-muted font-bold uppercase font-display">Budget</span>
-                        <span className="text-[10px] font-bold font-display">{symbol}{category.budgeted.toLocaleString()}</span>
+                        <span className="text-xs text-text-muted font-bold uppercase font-display">Budget</span>
+                        <span className="text-base font-bold font-display">{symbol}{fmt(category.budgeted)}</span>
                       </div>
                       <div className="flex flex-col items-end">
-                        <span className="text-[8px] text-text-muted font-bold uppercase font-display">Spent</span>
-                        <span className={cn("text-[10px] font-bold font-display", isOver && "text-red-400")}>
-                          {symbol}{category.spent.toLocaleString()}
+                        <span className="text-xs text-text-muted font-bold uppercase font-display">Spent</span>
+                        <span className={cn("text-base font-bold font-display", isOver && "text-red-400")}>
+                          {category.spent < 0 ? '-' : ''}{symbol}{fmt(Math.abs(category.spent))}
                         </span>
                       </div>
                     </div>
@@ -235,7 +258,7 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
         <button 
           onClick={() => setActiveType('expense')}
           className={cn(
-            "flex-1 py-3 rounded-xl text-xs font-bold uppercase tracking-widest transition-all font-display",
+            "flex-1 py-3 rounded-xl text-sm font-bold uppercase tracking-widest transition-all font-display",
             activeType === 'expense' ? "bg-primary text-background-dark shadow-lg shadow-primary/20" : "text-text-muted hover:text-white"
           )}
         >
@@ -244,8 +267,8 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
         <button 
           onClick={() => setActiveType('income')}
           className={cn(
-            "flex-1 py-3 rounded-xl text-xs font-bold uppercase tracking-widest transition-all font-display",
-            activeType === 'income' ? "bg-emerald-500 text-background-dark shadow-lg shadow-emerald-500/20" : "text-text-muted hover:text-white"
+            "flex-1 py-3 rounded-xl text-sm font-bold uppercase tracking-widest transition-all font-display",
+            activeType === 'income' ? "bg-success text-background-dark shadow-lg shadow-success/20" : "text-text-muted hover:text-white"
           )}
         >
           Income
@@ -284,6 +307,8 @@ export default function BudgetView({ budget, onUpdateBudget }: BudgetViewProps) 
         onClose={handleCloseModal}
         budget={budget}
         onUpdateBudget={onUpdateBudget}
+        onAddBudget={onAddBudget}
+        onDeleteBudget={onDeleteBudget}
         defaultType={activeType}
         initialCategory={selectedCategoryForEdit}
       />

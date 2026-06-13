@@ -1,17 +1,19 @@
 import React, { useState, useMemo } from 'react';
 import { CreditCard, Landmark, Edit2, PlusCircle, Filter, Download } from 'lucide-react';
-import { cn } from '../lib/utils';
-import { Transaction, BudgetCategory } from '../types';
+import { cn, fmt } from '../lib/utils';
+import { Transaction, BudgetCategory, BankAccount } from '../types';
 import TransactionEditModal from './TransactionEditModal';
 
 interface TransactionsListProps {
   transactions: Transaction[];
   onUpdate: (updatedTx: Transaction) => void;
+  onDelete: (id: string) => void;
   onAdd: () => void;
   budget: BudgetCategory[];
+  accounts: BankAccount[];
 }
 
-export default function TransactionsList({ transactions, onUpdate, onAdd, budget }: TransactionsListProps) {
+export default function TransactionsList({ transactions, onUpdate, onDelete, onAdd, budget, accounts }: TransactionsListProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedPayment, setSelectedPayment] = useState<string>('All');
   const [selectedYear, setSelectedYear] = useState<string>('All');
@@ -59,13 +61,10 @@ export default function TransactionsList({ transactions, onUpdate, onAdd, budget
 
   const totals = useMemo(() => {
     return filteredTransactions.reduce((acc, tx) => {
-      // We need to determine the currency of the transaction.
-      // Transactions don't have a direct currency field, but they are linked to accounts or categories.
-      // Let's assume we can infer currency from the category's currency if available, 
-      // or from the payment method if we had that mapping.
-      // Since Transaction doesn't have currency, let's look at the budget category it belongs to.
-      const cat = budget.find(b => b.name === tx.category);
-      const currency = cat?.currency || 'USD'; // Default to USD if not found
+      // Ignorar transferencias y pagos de tarjeta para no inflar los totales de ingresos y gastos
+      if (tx.category === 'Transferencia' || tx.category === 'Pago Tarjeta') return acc;
+
+      const currency = tx.currency || 'USD'; // Usar la moneda real de la transacción
 
       if (tx.type === 'expense') {
         if (currency === 'USD') acc.usdExpense += tx.amount;
@@ -76,7 +75,7 @@ export default function TransactionsList({ transactions, onUpdate, onAdd, budget
       }
       return acc;
     }, { usdIncome: 0, copIncome: 0, usdExpense: 0, copExpense: 0 });
-  }, [filteredTransactions, budget]);
+  }, [filteredTransactions]);
 
   const handleExportCSV = () => {
     const headers = ['ID', 'Merchant', 'Amount', 'Year', 'Month', 'Day', 'Category', 'Payment Method', 'Type'];
@@ -124,8 +123,8 @@ export default function TransactionsList({ transactions, onUpdate, onAdd, budget
             <div className="absolute -top-10 -right-10 w-32 h-32 bg-red-500/10 blur-3xl rounded-full"></div>
             <p className="text-text-muted text-[9px] font-bold uppercase tracking-[0.2em] mb-3 font-display">Total Expenses</p>
             <div className="space-y-1 relative z-10">
-              <h3 className="text-xl font-extrabold tracking-tight text-red-400 font-display">${totals.usdExpense.toLocaleString()} <span className="text-[10px] text-text-muted font-normal">USD</span></h3>
-              <h3 className="text-xl font-extrabold tracking-tight text-red-400 font-display">COL${totals.copExpense.toLocaleString()} <span className="text-[10px] text-text-muted font-normal">COP</span></h3>
+              <h3 className="text-xl font-extrabold tracking-tight text-red-400 font-display">${fmt(totals.usdExpense)} <span className="text-[10px] text-text-muted font-normal">USD</span></h3>
+              <h3 className="text-xl font-extrabold tracking-tight text-red-400 font-display">COL${fmt(totals.copExpense)} <span className="text-[10px] text-text-muted font-normal">COP</span></h3>
             </div>
           </div>
 
@@ -137,8 +136,8 @@ export default function TransactionsList({ transactions, onUpdate, onAdd, budget
                 <div>
                   <p className="text-text-muted text-[9px] font-bold uppercase tracking-[0.2em] mb-3 font-display">Total Income</p>
                   <div className="space-y-1">
-                    <h3 className="text-xl font-extrabold tracking-tight text-primary font-display">${totals.usdIncome.toLocaleString()} <span className="text-[10px] text-text-muted font-normal">USD</span></h3>
-                    <h3 className="text-xl font-extrabold tracking-tight text-primary font-display">COL${totals.copIncome.toLocaleString()} <span className="text-[10px] text-text-muted font-normal">COP</span></h3>
+                    <h3 className="text-xl font-extrabold tracking-tight text-primary font-display">${fmt(totals.usdIncome)} <span className="text-[10px] text-text-muted font-normal">USD</span></h3>
+                    <h3 className="text-xl font-extrabold tracking-tight text-primary font-display">COL${fmt(totals.copIncome)} <span className="text-[10px] text-text-muted font-normal">COP</span></h3>
                   </div>
                 </div>
               </div>
@@ -295,7 +294,7 @@ export default function TransactionsList({ transactions, onUpdate, onAdd, budget
                 <div className="flex items-center gap-4">
                   <div className="flex flex-col items-center justify-center min-w-[40px]">
                     <span className="text-[9px] font-bold text-text-muted/60 uppercase font-display">
-                      {new Date(tx.date).toLocaleString('default', { month: 'short' })}
+                      {new Date(tx.date).toLocaleString('default', { month: 'short', timeZone: 'UTC' })}
                     </span>
                     <span className="text-lg font-extrabold leading-none font-display">{tx.date.split('-')[2]}</span>
                   </div>
@@ -315,11 +314,11 @@ export default function TransactionsList({ transactions, onUpdate, onAdd, budget
                     )}>
                       {tx.type === 'income' ? '+' : '-'}
                       {budget.find(b => b.name === tx.category)?.currency === 'COP' ? 'COL$' : '$'}
-                      {tx.amount.toLocaleString()}
+                      {fmt(tx.amount)}
                     </p>
                     {tx.taxes !== undefined && tx.taxes > 0 && (
                       <span className="text-[8px] text-text-muted/40 font-bold uppercase tracking-widest">
-                        Tax: {budget.find(b => b.name === tx.category)?.currency === 'COP' ? 'COL$' : '$'}{tx.taxes.toLocaleString()}
+                        Tax: {budget.find(b => b.name === tx.category)?.currency === 'COP' ? 'COL$' : '$'}{fmt(tx.taxes ?? 0)}
                       </span>
                     )}
                   </div>
@@ -365,7 +364,9 @@ export default function TransactionsList({ transactions, onUpdate, onAdd, budget
         isOpen={!!editingTransaction}
         onClose={() => setEditingTransaction(null)}
         onSave={onUpdate}
+        onDelete={onDelete}
         budget={budget}
+        accounts={accounts}
       />
     </div>
   );

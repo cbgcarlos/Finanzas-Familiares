@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Finanzas Familiares</string>
+    <string name="title_activity_main">Finanzas Familiares</string>
+    <string name="package_name">com.garuca.finanzas</string>
+    <string name="custom_url_scheme">com.garuca.finanzas</string>
+</resources>

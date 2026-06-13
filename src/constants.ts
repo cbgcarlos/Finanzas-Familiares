@@ -20,7 +20,7 @@ export const MOCK_ACCOUNTS: BankAccount[] = [
   { id: 'c3', name: 'Bancolombia Garcia Acuna', bank: 'Bancolombia', lastFour: '7777', balance: 0, type: 'checking', currency: 'COP', color: 'bg-yellow-300' },
   { id: 'c4', name: 'Bancolombia Black CBG', bank: 'Bancolombia', lastFour: '8888', balance: 0, type: 'credit', currency: 'COP', color: 'bg-neutral-800' },
   { id: 'c5', name: 'Bancolombia Black MAG', bank: 'Bancolombia', lastFour: '9999', balance: 0, type: 'credit', currency: 'COP', color: 'bg-neutral-900' },
-  { id: 'c6', name: 'Cash COP', bank: 'Physical', lastFour: '0000', balance: 0, type: 'cash', currency: 'COP', color: 'bg-emerald-600' }
+  { id: 'c6', name: 'Cash COP', bank: 'Physical', lastFour: '0000', balance: 0, type: 'cash', currency: 'COP', color: 'bg-success' }
 ];
 
 export const MOCK_BUDGET: BudgetCategory[] = [
@@ -38,7 +38,6 @@ export const MOCK_BUDGET: BudgetCategory[] = [
   { id: '112', name: 'Sun Pass', description: 'Tolls', budgeted: 20, spent: 0, icon: 'Navigation', currency: 'USD', type: 'expense' },
   { id: '113', name: 'Corte Pelo Emi', description: 'Haircut', budgeted: 41, spent: 0, icon: 'Scissors', currency: 'USD', type: 'expense' },
   { id: '114', name: 'Entretenimiento', description: 'Movies, Dining, Fun', budgeted: 800, spent: 0, icon: 'Film', currency: 'USD', type: 'expense' },
-  { id: '115', name: 'Extracurriculares', description: 'Classes & Activities', budgeted: 215, spent: 0, icon: 'GraduationCap', currency: 'USD', type: 'expense' },
   { id: '116', name: 'Gastos Colombia', description: 'Expenses in Colombia', budgeted: 1487000, spent: 0, icon: 'Globe', currency: 'COP', type: 'expense' },
   { id: '201', name: 'Alquiler Carros', description: 'Car Rental Income', budgeted: 2000, spent: 0, icon: 'Car', currency: 'USD', type: 'income' },
   { id: '202', name: 'Flip', description: 'Flip Investment', budgeted: 1500, spent: 0, icon: 'TrendingUp', currency: 'USD', type: 'income' },

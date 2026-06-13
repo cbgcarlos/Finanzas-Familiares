@@ -8,6 +8,8 @@ export interface Transaction {
   category: string;
   paymentMethod: string;
   type: 'income' | 'expense';
+  currency: 'USD' | 'COP';
+  bankAccountId?: string;
 }
 
 export interface BudgetCategory {
@@ -19,6 +21,7 @@ export interface BudgetCategory {
   description: string;
   currency: 'USD' | 'COP';
   type: 'expense' | 'income';
+  displayOrder?: number;
 }
 
 export interface BankAccount {
@@ -31,6 +34,7 @@ export interface BankAccount {
   currency: 'USD' | 'COP';
   color: string;
   imageUrl?: string;
+  displayOrder?: number;
 }
 
 export interface MonthlySummary {
@@ -39,4 +43,11 @@ export interface MonthlySummary {
   income: number;
   spent: number;
   surplus: number;
+}
+
+export interface UserSettings {
+  id: string;
+  user_id: string;
+  theme: 'dark-1' | 'dark-2' | 'light-1' | 'light-2';
+  currency: 'COP' | 'USD';
 }
